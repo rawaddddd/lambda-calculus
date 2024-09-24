@@ -1,0 +1,19 @@
+use crate::ast::*;
+
+grammar;
+
+pub Program: Vec<Statement> = <Statement*>;
+
+pub Statement: Statement = {
+    <Expression> => Statement::Expression(<>),
+};
+
+pub Expression: Expression = {
+    Abstraction,
+    Application,
+    <Variable> => Expression::Variable(<>),
+};
+
+Abstraction: Expression = r"\\|λ" <var:Variable> "." <expr:Expression> => Expression::Abstraction(var, Box::new(expr));
+Application: Expression = "(" <expr1:Expression> <expr2:Expression> ")" => Expression::Application(Box::new(expr1), Box::new(expr2));
+Variable: Variable = <name:r"[_a-zA-Z0-9]+"> => Variable(name.to_string());
