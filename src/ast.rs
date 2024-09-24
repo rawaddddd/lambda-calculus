@@ -51,4 +51,19 @@ impl Family<Undecorated> for ApplicationS {
 }
 
 #[derive(Debug)]
+pub struct DeBruijnIndexed;
+
+impl Family<DeBruijnIndexed> for VariableS {
+    type R = usize;
+}
+
+impl Family<DeBruijnIndexed> for AbstractionS {
+    type R = ();
+}
+
+impl Family<DeBruijnIndexed> for ApplicationS {
+    type R = ();
+}
+
+#[derive(Debug)]
 pub struct Variable(pub String);

@@ -1,9 +1,12 @@
+use ast::Statement;
 use clap::Parser;
 use lalrpop_util::lalrpop_mod;
+use resolver::resolve;
 
 lalrpop_mod!(grammar);
 
 mod ast;
+mod resolver;
 
 /// Lambda Calculus Interpreter
 #[derive(Parser, Debug)]
@@ -20,4 +23,12 @@ fn main() {
     let parser = grammar::ProgramParser::new();
     let ast = parser.parse(&source_code).unwrap();
     dbg!(&ast);
+
+    let resolved_ast = ast
+        .into_iter()
+        .map(|statement| match statement {
+            Statement::Expression(expression) => Statement::Expression(resolve(expression)),
+        })
+        .collect::<Vec<_>>();
+    dbg!(&resolved_ast);
 }
