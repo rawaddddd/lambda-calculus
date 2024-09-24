@@ -1,11 +1,13 @@
 use ast::Statement;
 use clap::Parser;
+use interpreter::normalize;
 use lalrpop_util::lalrpop_mod;
 use resolver::resolve;
 
 lalrpop_mod!(grammar);
 
 mod ast;
+mod interpreter;
 mod resolver;
 
 /// Lambda Calculus Interpreter
@@ -31,4 +33,12 @@ fn main() {
         })
         .collect::<Vec<_>>();
     dbg!(&resolved_ast);
+
+    let normalized_ast = resolved_ast
+        .into_iter()
+        .map(|statement| match statement {
+            Statement::Expression(expression) => normalize(expression, true, true),
+        })
+        .collect::<Vec<_>>();
+    dbg!(&normalized_ast);
 }

@@ -1,0 +1,69 @@
+use crate::ast::{DeBruijnIndexed, Expression};
+
+fn substitute(
+    new_expression: Expression<DeBruijnIndexed>,
+    expression: Expression<DeBruijnIndexed>,
+) -> Expression<DeBruijnIndexed> {
+    fn walk(
+        index: usize,
+        new_expression: Expression<DeBruijnIndexed>,
+        expression: Expression<DeBruijnIndexed>,
+    ) -> Expression<DeBruijnIndexed> {
+        match expression {
+            Expression::Variable(variable_index) => {
+                if variable_index == index {
+                    new_expression
+                } else {
+                    expression
+                }
+            }
+            Expression::Abstraction(_, body) => {
+                Expression::Abstraction((), Box::new(walk(index + 1, new_expression, *body)))
+            }
+            Expression::Application(function, parameter) => Expression::Application(
+                Box::new(walk(index, new_expression.clone(), *function)),
+                Box::new(walk(index, new_expression, *parameter)),
+            ),
+        }
+    }
+    walk(1, new_expression, expression)
+}
+
+pub fn normalize(
+    expression: Expression<DeBruijnIndexed>,
+    eager: bool,
+    deep: bool,
+) -> Expression<DeBruijnIndexed> {
+    fn walk(
+        expression: Expression<DeBruijnIndexed>,
+        eager: bool,
+        deep: bool,
+    ) -> Expression<DeBruijnIndexed> {
+        match expression {
+            Expression::Variable(_) => expression,
+            Expression::Abstraction(_, body) => {
+                if deep {
+                    let new_body = walk(*body, eager, deep);
+                    Expression::Abstraction((), Box::new(new_body))
+                } else {
+                    Expression::Abstraction((), body)
+                }
+            }
+            Expression::Application(function, parameter) => {
+                let parameter = if eager {
+                    walk(*parameter, eager, deep)
+                } else {
+                    *parameter
+                };
+                let function = walk(*function, eager, deep);
+                match function {
+                    Expression::Abstraction(_, body) => {
+                        walk(substitute(parameter, *body), eager, deep)
+                    }
+                    _ => Expression::Application(Box::new(function), Box::new(parameter)),
+                }
+            }
+        }
+    }
+    walk(expression, eager, deep)
+}
