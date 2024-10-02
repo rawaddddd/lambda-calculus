@@ -5,15 +5,21 @@ grammar;
 pub Program: Vec<Statement<Undecorated>> = <Statement*>;
 
 pub Statement: Statement<Undecorated> = {
-    <Expression> => Statement::Expression(<>),
+    <Expression> ";" => Statement::Expression(<>),
 };
 
 pub Expression: Expression<Undecorated> = {
-    Abstraction,
-    Application,
-    <Variable> => Expression::Variable(<>),
+    #[precedence(level="0")]
+    Term,
+    #[precedence(level="1")] #[assoc(side="left")]
+    <expr1:Expression> <expr2:Expression> => Expression::Application(Box::new(expr1), Box::new(expr2)),
+    #[precedence(level="2")]
+    r"\\|λ" <var:Variable> "." <expr:Expression> => Expression::Abstraction(var, Box::new(expr)),
 };
 
-Abstraction: Expression<Undecorated> = r"\\|λ" <var:Variable> "." <expr:Expression> => Expression::Abstraction(var, Box::new(expr));
-Application: Expression<Undecorated> = "(" <expr1:Expression> <expr2:Expression> ")" => Expression::Application(Box::new(expr1), Box::new(expr2));
+Term: Expression<Undecorated> = {
+    <Variable> => Expression::Variable(<>),
+    "(" <Expression> ")",
+}
+
 Variable: Variable = <name:r"[_a-zA-Z0-9]+"> => Variable(name.to_string());
