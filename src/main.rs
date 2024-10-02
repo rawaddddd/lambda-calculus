@@ -2,7 +2,7 @@ use ast::Statement;
 use clap::Parser;
 use interpreter::normalize;
 use lalrpop_util::lalrpop_mod;
-use resolver::resolve;
+use resolver::resolve_statement;
 
 lalrpop_mod!(grammar);
 
@@ -29,9 +29,7 @@ fn main() {
 
     let resolved_ast = ast
         .into_iter()
-        .map(|statement| match statement {
-            Statement::Expression(expression) => Statement::Expression(resolve(expression)),
-        })
+        .map(|statement| resolve_statement(statement))
         .collect::<Vec<_>>();
     dbg!(&resolved_ast);
     println!("{}", resolved_ast.get(0).unwrap());

@@ -1,8 +1,14 @@
 use std::collections::HashMap;
 
-use crate::ast::{DeBruijnIndexed, Expression, Undecorated, Variable};
+use crate::ast::{DeBruijnIndexed, Expression, Statement, Undecorated, Variable};
 
-pub fn resolve(expression: Expression<Undecorated>) -> Expression<DeBruijnIndexed> {
+pub fn resolve_statement(statement: Statement<Undecorated>) -> Statement<DeBruijnIndexed> {
+    match statement {
+        Statement::Expression(expression) => Statement::Expression(resolve_expression(expression)),
+    }
+}
+
+pub fn resolve_expression(expression: Expression<Undecorated>) -> Expression<DeBruijnIndexed> {
     fn resolve_helper(
         expression: Expression<Undecorated>,
         depth: usize,
