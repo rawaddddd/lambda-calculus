@@ -1,12 +1,8 @@
-#[derive(Debug)]
 pub enum Statement<S>
 where
     VariableS: Family<S>,
     AbstractionS: Family<S>,
     ApplicationS: Family<S>,
-    Run<VariableS, S>: std::fmt::Debug + Clone,
-    Run<AbstractionS, S>: std::fmt::Debug + Clone,
-    Run<ApplicationS, S>: std::fmt::Debug + Clone,
 {
     Expression(Expression<S>),
 }
@@ -16,15 +12,11 @@ pub trait Family<S> {
 }
 type Run<T, S> = <T as Family<S>>::R;
 
-#[derive(Debug, Clone)]
 pub enum Expression<S>
 where
     VariableS: Family<S>,
     AbstractionS: Family<S>,
     ApplicationS: Family<S>,
-    Run<VariableS, S>: std::fmt::Debug + Clone,
-    Run<AbstractionS, S>: std::fmt::Debug + Clone,
-    Run<ApplicationS, S>: std::fmt::Debug + Clone,
 {
     Variable(Run<VariableS, S>),
     Abstraction(Run<AbstractionS, S>, Box<Expression<S>>),
@@ -67,3 +59,63 @@ impl Family<DeBruijnIndexed> for ApplicationS {
 
 #[derive(Debug, Clone)]
 pub struct Variable(pub String);
+
+impl<S: std::fmt::Debug> std::fmt::Debug for Statement<S>
+where
+    VariableS: Family<S>,
+    AbstractionS: Family<S>,
+    ApplicationS: Family<S>,
+    Run<VariableS, S>: std::fmt::Debug,
+    Run<AbstractionS, S>: std::fmt::Debug,
+    Run<ApplicationS, S>: std::fmt::Debug,
+{
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Expression(arg0) => f.debug_tuple("Expression").field(arg0).finish(),
+        }
+    }
+}
+
+impl<S: Clone> Clone for Expression<S>
+where
+    VariableS: Family<S>,
+    AbstractionS: Family<S>,
+    ApplicationS: Family<S>,
+    Run<VariableS, S>: Clone,
+    Run<AbstractionS, S>: Clone,
+    Run<ApplicationS, S>: Clone,
+{
+    fn clone(&self) -> Self {
+        match self {
+            Self::Variable(arg0) => Self::Variable(arg0.clone()),
+            Self::Abstraction(arg0, arg1) => Self::Abstraction(arg0.clone(), arg1.clone()),
+            Self::Application(arg0, arg1) => Self::Application(arg0.clone(), arg1.clone()),
+        }
+    }
+}
+
+impl<S: std::fmt::Debug> std::fmt::Debug for Expression<S>
+where
+    VariableS: Family<S>,
+    AbstractionS: Family<S>,
+    ApplicationS: Family<S>,
+    Run<VariableS, S>: std::fmt::Debug,
+    Run<AbstractionS, S>: std::fmt::Debug,
+    Run<ApplicationS, S>: std::fmt::Debug,
+{
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Variable(arg0) => f.debug_tuple("Variable").field(arg0).finish(),
+            Self::Abstraction(arg0, arg1) => f
+                .debug_tuple("Abstraction")
+                .field(arg0)
+                .field(arg1)
+                .finish(),
+            Self::Application(arg0, arg1) => f
+                .debug_tuple("Application")
+                .field(arg0)
+                .field(arg1)
+                .finish(),
+        }
+    }
+}
