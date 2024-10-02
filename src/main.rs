@@ -1,6 +1,5 @@
-use ast::Statement;
 use clap::Parser;
-use interpreter::normalize;
+use interpreter::normalize_statement;
 use lalrpop_util::lalrpop_mod;
 use resolver::resolve_statement;
 
@@ -36,11 +35,7 @@ fn main() {
 
     let normalized_ast = resolved_ast
         .into_iter()
-        .map(|statement| match statement {
-            Statement::Expression(expression) => {
-                Statement::Expression(normalize(expression, true, true))
-            }
-        })
+        .map(|statement| normalize_statement(statement, true, true))
         .collect::<Vec<_>>();
     dbg!(&normalized_ast);
     println!("{}", normalized_ast.get(0).unwrap());
