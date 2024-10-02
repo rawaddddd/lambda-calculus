@@ -76,6 +76,20 @@ where
     }
 }
 
+impl<S> std::fmt::Display for Statement<S>
+where
+    VariableS: Family<S>,
+    AbstractionS: Family<S>,
+    ApplicationS: Family<S>,
+    Expression<S>: std::fmt::Display,
+{
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Statement::Expression(expression) => write!(f, "{};", expression),
+        }
+    }
+}
+
 impl<S: Clone> Clone for Expression<S>
 where
     VariableS: Family<S>,
@@ -116,6 +130,56 @@ where
                 .field(arg0)
                 .field(arg1)
                 .finish(),
+        }
+    }
+}
+
+impl std::fmt::Display for Expression<Undecorated> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Expression::Variable(Variable(name)) => write!(f, "{}", name),
+            Expression::Abstraction(Variable(variable), expression) => {
+                write!(f, "λ{}.{}", variable, expression)
+            }
+            Expression::Application(expression, expression1) => {
+                write!(
+                    f,
+                    "{} {}",
+                    match **expression {
+                        Expression::Abstraction(_, _) => format!("({})", expression),
+                        _ => format!("{}", expression),
+                    },
+                    match **expression1 {
+                        Expression::Variable(_) => format!("{}", expression1),
+                        _ => format!("({})", expression1),
+                    }
+                )
+            }
+        }
+    }
+}
+
+impl std::fmt::Display for Expression<DeBruijnIndexed> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Expression::Variable(variable) => write!(f, "{}", variable),
+            Expression::Abstraction(_, expression) => {
+                write!(f, "λ{}", expression)
+            }
+            Expression::Application(expression, expression1) => {
+                write!(
+                    f,
+                    "{} {}",
+                    match **expression {
+                        Expression::Abstraction(_, _) => format!("({})", expression),
+                        _ => format!("{}", expression),
+                    },
+                    match **expression1 {
+                        Expression::Variable(_) => format!("{}", expression1),
+                        _ => format!("({})", expression1),
+                    }
+                )
+            }
         }
     }
 }

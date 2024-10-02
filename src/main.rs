@@ -25,6 +25,7 @@ fn main() {
     let parser = grammar::ProgramParser::new();
     let ast = parser.parse(&source_code).unwrap();
     dbg!(&ast);
+    println!("{}", ast.get(0).unwrap());
 
     let resolved_ast = ast
         .into_iter()
@@ -33,6 +34,7 @@ fn main() {
         })
         .collect::<Vec<_>>();
     dbg!(&resolved_ast);
+    println!("{}", resolved_ast.get(0).unwrap());
 
     let normalized_ast = resolved_ast
         .into_iter()
@@ -41,4 +43,5 @@ fn main() {
         })
         .collect::<Vec<_>>();
     dbg!(&normalized_ast);
+    println!("{}", normalized_ast.get(0).unwrap());
 }
