@@ -14,11 +14,11 @@ pub Expression: Expression<Undecorated> = {
     #[precedence(level="1")] #[assoc(side="left")]
     <expr1:Expression> <expr2:Expression> => Expression::Application(Box::new(expr1), Box::new(expr2)),
     #[precedence(level="2")]
-    r"\\|λ" <var:Variable> "." <expr:Expression> => Expression::Abstraction(var, Box::new(expr)),
+    r"\\|λ" <var:Variable> "." <expr:Expression> => Expression::Abstraction((), var, Box::new(expr)),
 };
 
 Term: Expression<Undecorated> = {
-    <Variable> => Expression::Variable(<>),
+    <Variable> => Expression::Variable((), <>),
     "(" <Expression> ")",
 }
 

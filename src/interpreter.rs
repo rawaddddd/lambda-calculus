@@ -23,13 +23,13 @@ pub fn normalize_expression(
         deep: bool,
     ) -> Expression<DeBruijnIndexed> {
         match expression {
-            Expression::Variable(_) => expression,
-            Expression::Abstraction(_, body) => {
+            Expression::Variable(_, _) => expression,
+            Expression::Abstraction(_, variable, body) => {
                 if deep {
                     let new_body = walk(*body, eager, deep);
-                    Expression::Abstraction((), Box::new(new_body))
+                    Expression::Abstraction((), variable, Box::new(new_body))
                 } else {
-                    Expression::Abstraction((), body)
+                    Expression::Abstraction((), variable, body)
                 }
             }
             Expression::Application(function, parameter) => {
@@ -40,7 +40,7 @@ pub fn normalize_expression(
                 };
                 let function = walk(*function, eager, deep);
                 match function {
-                    Expression::Abstraction(_, body) => {
+                    Expression::Abstraction(_, _, body) => {
                         walk(substitute(parameter, *body), eager, deep)
                     }
                     _ => Expression::Application(Box::new(function), Box::new(parameter)),
@@ -61,16 +61,18 @@ fn substitute(
         expression: Expression<DeBruijnIndexed>,
     ) -> Expression<DeBruijnIndexed> {
         match expression {
-            Expression::Variable(variable_index) => {
+            Expression::Variable(variable_index, _) => {
                 if variable_index == index {
                     new_expression
                 } else {
                     expression
                 }
             }
-            Expression::Abstraction(_, body) => {
-                Expression::Abstraction((), Box::new(walk(index + 1, new_expression, *body)))
-            }
+            Expression::Abstraction(_, variable, body) => Expression::Abstraction(
+                (),
+                variable,
+                Box::new(walk(index + 1, new_expression, *body)),
+            ),
             Expression::Application(function, parameter) => Expression::Application(
                 Box::new(walk(index, new_expression.clone(), *function)),
                 Box::new(walk(index, new_expression, *parameter)),
