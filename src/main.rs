@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use clap::Parser;
 use interpreter::normalize_statement;
 use lalrpop_util::lalrpop_mod;
@@ -26,9 +28,11 @@ fn main() {
     dbg!(&ast);
     println!("{}", ast.get(0).unwrap());
 
+    let mut environment = HashMap::new();
+
     let resolved_ast = ast
         .into_iter()
-        .map(|statement| resolve_statement(statement))
+        .map(|statement| resolve_statement(statement, &mut environment))
         .collect::<Vec<_>>();
     dbg!(&resolved_ast);
     println!("{}", resolved_ast.get(0).unwrap());

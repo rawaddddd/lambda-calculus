@@ -4,6 +4,7 @@ where
     AbstractionS: Family<S>,
     ApplicationS: Family<S>,
 {
+    Assignment(Variable, Expression<S>),
     Expression(Expression<S>),
 }
 
@@ -71,6 +72,9 @@ where
 {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::Assignment(arg0, arg1) => {
+                f.debug_tuple("Assignment").field(arg0).field(arg1).finish()
+            }
             Self::Expression(arg0) => f.debug_tuple("Expression").field(arg0).finish(),
         }
     }
@@ -85,6 +89,9 @@ where
 {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Statement::Assignment(Variable(variable), expression) => {
+                write!(f, "{} = {};", variable, expression)
+            }
             Statement::Expression(expression) => write!(f, "{};", expression),
         }
     }
