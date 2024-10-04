@@ -26,7 +26,13 @@ fn main() {
     let parser = grammar::ProgramParser::new();
     let ast = parser.parse(&source_code).unwrap();
     dbg!(&ast);
-    println!("{}", ast.get(0).unwrap());
+    println!(
+        "{}",
+        ast.iter()
+            .map(|statement| statement.to_string())
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
 
     let mut environment = HashMap::new();
 
@@ -35,12 +41,26 @@ fn main() {
         .map(|statement| resolve_statement(statement, &mut environment))
         .collect::<Vec<_>>();
     dbg!(&resolved_ast);
-    println!("{}", resolved_ast.get(0).unwrap());
+    println!(
+        "{}",
+        resolved_ast
+            .iter()
+            .map(|statement| statement.to_string())
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
 
     let normalized_ast = resolved_ast
         .into_iter()
         .map(|statement| normalize_statement(statement, true, true))
         .collect::<Vec<_>>();
     dbg!(&normalized_ast);
-    println!("{}", normalized_ast.get(0).unwrap());
+    println!(
+        "{}",
+        normalized_ast
+            .iter()
+            .map(|statement| statement.to_string())
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
 }
