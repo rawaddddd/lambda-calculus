@@ -64,13 +64,13 @@ fn substitute(
         expression: Expression<DeBruijnIndexed>,
     ) -> Expression<DeBruijnIndexed> {
         match expression {
-            Expression::Variable(variable_index, _) => {
-                if variable_index == index {
-                    new_expression
-                } else {
-                    expression
-                }
+            Expression::Variable(variable_index, _) if variable_index == index => {
+                shift(index - 1, new_expression)
             }
+            Expression::Variable(variable_index, name) if variable_index > index => {
+                Expression::Variable(variable_index - 1, name)
+            }
+            Expression::Variable(_, _) => expression,
             Expression::Abstraction(_, variable, body) => Expression::Abstraction(
                 (),
                 variable,
@@ -83,4 +83,27 @@ fn substitute(
         }
     }
     walk(1, new_expression, expression)
+}
+
+fn shift(offset: usize, expression: Expression<DeBruijnIndexed>) -> Expression<DeBruijnIndexed> {
+    fn walk(
+        depth: usize,
+        offset: usize,
+        expression: Expression<DeBruijnIndexed>,
+    ) -> Expression<DeBruijnIndexed> {
+        match expression {
+            Expression::Variable(index, variable) if index >= depth => {
+                Expression::Variable(index + offset, variable)
+            }
+            Expression::Variable(_, _) => expression,
+            Expression::Abstraction(_, variable, body) => {
+                Expression::Abstraction((), variable, Box::new(walk(depth + 1, offset, *body)))
+            }
+            Expression::Application(function, parameter) => Expression::Application(
+                Box::new(walk(depth, offset, *function)),
+                Box::new(walk(depth, offset, *parameter)),
+            ),
+        }
+    }
+    walk(1, offset, expression)
 }
