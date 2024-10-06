@@ -9,11 +9,11 @@ match {
     _
 }
 
-pub Program: Vec<Statement<Undecorated>> = <Statement*>;
+pub Program: Vec<Statement<Undecorated>> = (<Statement> ";")*;
 
 pub Statement: Statement<Undecorated> = {
-    <Variable> "=" <Expression> ";" => Statement::Assignment(<>),
-    <Expression> ";" => Statement::Expression(<>),
+    <Variable> "=" <Expression> => Statement::Assignment(<>),
+    <Expression> => Statement::Expression(<>),
 };
 
 pub Expression: Expression<Undecorated> = {
