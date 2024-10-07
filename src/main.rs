@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use clap::Parser;
 use interpreter::normalize_statement;
 use lalrpop_util::lalrpop_mod;
+use miette::GraphicalReportHandler;
 use resolver::resolve_statement;
 use rustyline::{error::ReadlineError, DefaultEditor};
 
@@ -83,16 +84,26 @@ fn main() -> miette::Result<()> {
                 let readline = rl.readline(">> ");
                 match readline {
                     Ok(line) => {
-                        let statement = match parser.parse(&line) {
-                            Ok(statement) => statement,
-                            Err(err) => {
-                                let error: error::ParseError = err.into();
-                                return Err(miette::Report::new(error).with_source_code(line));
+                        let statement = parser
+                            .parse(&line)
+                            .map_err(|err| miette::Report::new(error::ParseError::from(err)));
+
+                        let resolved_statement = statement
+                            .and_then(|statement| resolve_statement(statement, &mut environment));
+                        let resolved_statement = match resolved_statement {
+                            Ok(resolved_statement) => resolved_statement,
+                            Err(error) => {
+                                let mut string = String::new();
+                                GraphicalReportHandler::new()
+                                    .render_report(
+                                        &mut string,
+                                        &*error.with_source_code(line + " "),
+                                    )
+                                    .expect("Error occurred while printing error report.");
+                                println!("{}", string);
+                                continue;
                             }
                         };
-
-                        let resolved_statement = resolve_statement(statement, &mut environment)
-                            .map_err(|err| err.with_source_code(line))?;
 
                         let normalized_statement =
                             normalize_statement(resolved_statement, true, true);
