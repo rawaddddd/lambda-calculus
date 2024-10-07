@@ -35,7 +35,7 @@ pub fn normalize_expression(
                     Expression::Abstraction((), variable, body)
                 }
             }
-            Expression::Application(function, parameter) => {
+            Expression::Application(_, function, parameter) => {
                 let parameter = if eager {
                     walk(*parameter, eager, deep)
                 } else {
@@ -46,7 +46,7 @@ pub fn normalize_expression(
                     Expression::Abstraction(_, _, body) => {
                         walk(substitute(parameter, *body), eager, deep)
                     }
-                    _ => Expression::Application(Box::new(function), Box::new(parameter)),
+                    _ => Expression::Application((), Box::new(function), Box::new(parameter)),
                 }
             }
         }
@@ -76,7 +76,8 @@ fn substitute(
                 variable,
                 Box::new(walk(index + 1, new_expression, *body)),
             ),
-            Expression::Application(function, parameter) => Expression::Application(
+            Expression::Application(_, function, parameter) => Expression::Application(
+                (),
                 Box::new(walk(index, new_expression.clone(), *function)),
                 Box::new(walk(index, new_expression, *parameter)),
             ),
@@ -99,7 +100,8 @@ fn shift(offset: usize, expression: Expression<DeBruijnIndexed>) -> Expression<D
             Expression::Abstraction(_, variable, body) => {
                 Expression::Abstraction((), variable, Box::new(walk(depth + 1, offset, *body)))
             }
-            Expression::Application(function, parameter) => Expression::Application(
+            Expression::Application(_, function, parameter) => Expression::Application(
+                (),
                 Box::new(walk(depth, offset, *function)),
                 Box::new(walk(depth, offset, *parameter)),
             ),

@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 pub enum Statement<S>
 where
     VariableS: Family<S>,
@@ -21,7 +23,7 @@ where
 {
     Variable(Run<VariableS, S>, Variable),
     Abstraction(Run<AbstractionS, S>, Variable, Box<Expression<S>>),
-    Application(Box<Expression<S>>, Box<Expression<S>>),
+    Application(Run<ApplicationS, S>, Box<Expression<S>>, Box<Expression<S>>),
 }
 
 pub struct VariableS;
@@ -29,18 +31,18 @@ pub struct AbstractionS;
 pub struct ApplicationS;
 
 #[derive(Debug)]
-pub struct Undecorated;
+pub struct Spanned;
 
-impl Family<Undecorated> for VariableS {
-    type R = ();
+impl Family<Spanned> for VariableS {
+    type R = Range<usize>;
 }
 
-impl Family<Undecorated> for AbstractionS {
-    type R = ();
+impl Family<Spanned> for AbstractionS {
+    type R = Range<usize>;
 }
 
-impl Family<Undecorated> for ApplicationS {
-    type R = ();
+impl Family<Spanned> for ApplicationS {
+    type R = Range<usize>;
 }
 
 #[derive(Debug, Clone)]
@@ -112,7 +114,9 @@ where
             Self::Abstraction(arg0, arg1, arg2) => {
                 Self::Abstraction(arg0.clone(), arg1.clone(), arg2.clone())
             }
-            Self::Application(arg0, arg1) => Self::Application(arg0.clone(), arg1.clone()),
+            Self::Application(arg0, arg1, arg2) => {
+                Self::Application(arg0.clone(), arg1.clone(), arg2.clone())
+            }
         }
     }
 }
@@ -137,23 +141,24 @@ where
                 .field(arg1)
                 .field(arg2)
                 .finish(),
-            Self::Application(arg0, arg1) => f
+            Self::Application(arg0, arg1, arg2) => f
                 .debug_tuple("Application")
                 .field(arg0)
                 .field(arg1)
+                .field(arg2)
                 .finish(),
         }
     }
 }
 
-impl std::fmt::Display for Expression<Undecorated> {
+impl std::fmt::Display for Expression<Spanned> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Expression::Variable(_, Variable(name)) => write!(f, "{}", name),
             Expression::Abstraction(_, Variable(variable), expression) => {
                 write!(f, "λ{}.{}", variable, expression)
             }
-            Expression::Application(expression, expression1) => {
+            Expression::Application(_, expression, expression1) => {
                 write!(
                     f,
                     "{} {}",
@@ -178,7 +183,7 @@ impl std::fmt::Display for Expression<DeBruijnIndexed> {
             Expression::Abstraction(_, _, expression) => {
                 write!(f, "λ{}", expression)
             }
-            Expression::Application(expression, expression1) => {
+            Expression::Application(_, expression, expression1) => {
                 write!(
                     f,
                     "{} {}",

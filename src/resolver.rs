@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 
-use crate::ast::{DeBruijnIndexed, Expression, Statement, Undecorated, Variable};
+use crate::ast::{DeBruijnIndexed, Expression, Spanned, Statement, Variable};
 
 type Environment<T> = HashMap<String, Expression<T>>;
 
 pub fn resolve_statement(
-    statement: Statement<Undecorated>,
+    statement: Statement<Spanned>,
     environment: &mut Environment<DeBruijnIndexed>,
 ) -> Statement<DeBruijnIndexed> {
     match statement {
@@ -21,11 +21,11 @@ pub fn resolve_statement(
 }
 
 pub fn resolve_expression(
-    expression: Expression<Undecorated>,
+    expression: Expression<Spanned>,
     environment: &Environment<DeBruijnIndexed>,
 ) -> Expression<DeBruijnIndexed> {
     fn resolve_helper(
-        expression: Expression<Undecorated>,
+        expression: Expression<Spanned>,
         depth: usize,
         variable_to_depth: &mut HashMap<String, usize>,
         environment: &Environment<DeBruijnIndexed>,
@@ -49,7 +49,8 @@ pub fn resolve_expression(
                 variable_to_depth.remove(variable_name);
                 Expression::Abstraction((), variable.clone(), Box::new(expression))
             }
-            Expression::Application(function, parameter) => Expression::Application(
+            Expression::Application(_, function, parameter) => Expression::Application(
+                (),
                 Box::new(resolve_helper(
                     *function,
                     depth,

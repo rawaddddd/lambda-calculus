@@ -9,24 +9,24 @@ match {
     _
 }
 
-pub Program: Vec<Statement<Undecorated>> = (<Statement> ";")*;
+pub Program: Vec<Statement<Spanned>> = (<Statement> ";")*;
 
-pub Statement: Statement<Undecorated> = {
+pub Statement: Statement<Spanned> = {
     <Variable> "=" <Expression> => Statement::Assignment(<>),
     <Expression> => Statement::Expression(<>),
 };
 
-pub Expression: Expression<Undecorated> = {
+pub Expression: Expression<Spanned> = {
     #[precedence(level="0")]
     Term,
     #[precedence(level="1")] #[assoc(side="left")]
-    <expr1:Expression> <expr2:Expression> => Expression::Application(Box::new(expr1), Box::new(expr2)),
+    <start: @L> <expr1:Expression> <expr2:Expression> <end: @R> => Expression::Application(start..end, Box::new(expr1), Box::new(expr2)),
     #[precedence(level="2")]
-    r"\\|λ" <var:Variable> "." <expr:Expression> => Expression::Abstraction((), var, Box::new(expr)),
+    <start: @L> r"\\|λ" <var:Variable> "." <expr:Expression> <end: @R> => Expression::Abstraction(start..end, var, Box::new(expr)),
 };
 
-Term: Expression<Undecorated> = {
-    <Variable> => Expression::Variable((), <>),
+Term: Expression<Spanned> = {
+    <start: @L> <variable: Variable> <end: @R> => Expression::Variable(start..end, variable),
     "(" <Expression> ")",
 }
 
