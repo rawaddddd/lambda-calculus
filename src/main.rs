@@ -49,7 +49,8 @@ fn main() -> miette::Result<()> {
             let resolved_ast = ast
                 .into_iter()
                 .map(|statement| resolve_statement(statement, &mut environment))
-                .collect::<Vec<_>>();
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|err| err.with_source_code(source_code))?;
             // dbg!(&resolved_ast);
             println!(
                 "{}",
@@ -90,7 +91,8 @@ fn main() -> miette::Result<()> {
                             }
                         };
 
-                        let resolved_statement = resolve_statement(statement, &mut environment);
+                        let resolved_statement = resolve_statement(statement, &mut environment)
+                            .map_err(|err| err.with_source_code(line))?;
 
                         let normalized_statement =
                             normalize_statement(resolved_statement, true, true);

@@ -58,3 +58,13 @@ impl<T: std::fmt::Display, S: Into<String>> From<LalrpopError<usize, T, S>> for 
         }
     }
 }
+
+#[derive(Error, Debug, Diagnostic)]
+#[error("Resolve error: {reason}")]
+pub struct ResolveError {
+    pub reason: String,
+    #[label("Here")]
+    pub location: SourceSpan,
+    #[help]
+    pub suggestion: Option<String>,
+}

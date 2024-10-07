@@ -1,51 +1,54 @@
 use std::collections::HashMap;
 
-use crate::ast::{DeBruijnIndexed, Expression, Spanned, Statement, Variable};
+use crate::{
+    ast::{DeBruijnIndexed, Expression, Spanned, Statement, Variable},
+    error::ResolveError,
+};
 
 type Environment<T> = HashMap<String, Expression<T>>;
 
 pub fn resolve_statement(
     statement: Statement<Spanned>,
     environment: &mut Environment<DeBruijnIndexed>,
-) -> Statement<DeBruijnIndexed> {
-    match statement {
+) -> miette::Result<Statement<DeBruijnIndexed>> {
+    Ok(match statement {
         Statement::Assignment(variable, expression) => {
-            let expression = resolve_expression(expression, environment);
+            let expression = resolve_expression(expression, environment)?;
             environment.insert(variable.0.clone(), expression.clone());
             Statement::Assignment(variable, expression)
         }
         Statement::Expression(expression) => {
-            Statement::Expression(resolve_expression(expression, environment))
+            Statement::Expression(resolve_expression(expression, environment)?)
         }
-    }
+    })
 }
 
 pub fn resolve_expression(
     expression: Expression<Spanned>,
     environment: &Environment<DeBruijnIndexed>,
-) -> Expression<DeBruijnIndexed> {
+) -> miette::Result<Expression<DeBruijnIndexed>> {
     fn resolve_helper(
         expression: Expression<Spanned>,
         depth: usize,
         variable_to_depth: &mut HashMap<String, usize>,
         environment: &Environment<DeBruijnIndexed>,
-    ) -> Expression<DeBruijnIndexed> {
-        match expression {
-            Expression::Variable(_, ref variable @ Variable(ref name)) => {
+    ) -> miette::Result<Expression<DeBruijnIndexed>> {
+        Ok(match expression {
+            Expression::Variable(location, ref variable @ Variable(ref name)) => {
                 match variable_to_depth.get(name) {
                     Some(index) => Expression::Variable(depth - index.clone(), variable.clone()),
                     None => environment
                         .get(name)
-                        .expect(&format!("Undefined variable {}", name))
+                        .ok_or(ResolveError{reason: format!("Undefined variable {}", name), location: location.into(), suggestion: Some(format!("Define the variable {} in a surrounding function or as an environment variable", name))})?
                         .clone(),
                 }
             }
-            Expression::Abstraction(_, ref variable @ Variable(ref variable_name), expression) => {
+            Expression::Abstraction(location, ref variable @ Variable(ref variable_name), expression) => {
                 if let Some(_) = variable_to_depth.insert(variable_name.clone(), depth) {
-                    panic!("Variable {} already defined", variable_name)
+                    return Err(ResolveError{reason: format!("Variable {} already defined", variable_name), location: location.into(), suggestion: Some(format!("Change the name of the variable {}", variable_name))}.into())
                 };
                 let expression =
-                    resolve_helper(*expression, depth + 1, variable_to_depth, environment);
+                    resolve_helper(*expression, depth + 1, variable_to_depth, environment)?;
                 variable_to_depth.remove(variable_name);
                 Expression::Abstraction((), variable.clone(), Box::new(expression))
             }
@@ -56,15 +59,15 @@ pub fn resolve_expression(
                     depth,
                     variable_to_depth,
                     environment,
-                )),
+                )?),
                 Box::new(resolve_helper(
                     *parameter,
                     depth,
                     variable_to_depth,
                     environment,
-                )),
+                )?),
             ),
-        }
+        })
     }
 
     resolve_helper(expression, 0, &mut HashMap::new(), environment)
