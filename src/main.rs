@@ -9,6 +9,7 @@ use rustyline::{error::ReadlineError, DefaultEditor};
 lalrpop_mod!(grammar);
 
 mod ast;
+mod error;
 mod interpreter;
 mod resolver;
 
@@ -19,7 +20,7 @@ struct Args {
     path: Option<String>,
 }
 
-fn main() {
+fn main() -> miette::Result<()> {
     let args = Args::parse();
     match args.path {
         Some(path) => {
@@ -27,7 +28,13 @@ fn main() {
                 std::fs::read_to_string(path).expect("Error occurred while reading file.");
 
             let parser = grammar::ProgramParser::new();
-            let ast = parser.parse(&source_code).unwrap();
+            let ast = match parser.parse(&source_code) {
+                Ok(ast) => ast,
+                Err(err) => {
+                    let error: error::ParseError = err.into();
+                    return Err(miette::Report::new(error).with_source_code(source_code));
+                }
+            };
             // dbg!(&ast);
             println!(
                 "{}",
@@ -75,7 +82,13 @@ fn main() {
                 let readline = rl.readline(">> ");
                 match readline {
                     Ok(line) => {
-                        let statement = parser.parse(&line).unwrap();
+                        let statement = match parser.parse(&line) {
+                            Ok(statement) => statement,
+                            Err(err) => {
+                                let error: error::ParseError = err.into();
+                                return Err(miette::Report::new(error).with_source_code(line));
+                            }
+                        };
 
                         let resolved_statement = resolve_statement(statement, &mut environment);
 
@@ -101,5 +114,6 @@ fn main() {
                 }
             }
         }
-    }
+    };
+    Ok(())
 }
