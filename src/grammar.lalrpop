@@ -1,12 +1,23 @@
+use crate::tokens::Token;
 use crate::ast::*;
+use crate::error::LexError;
 
 grammar;
 
-match {
-    r"\s*" => { }, // The default whitespace skipping is disabled if an `ignore pattern` is specified
-    r"//[^\n\r]*[\n\r]*" => { }, // Skip `// comments`
-    r"/\*[^*]*\*+(?:[^/*][^*]*\*+)*/" => { },  // Skip `/* comments */`
-    _
+extern {
+  type Location = usize;
+  type Error = LexError;
+
+  enum Token {
+    "print" => Token::KeywordPrint,
+    "identifier" => Token::Identifier(<String>),
+    "\\" => Token::Lambda,
+    "." => Token::Dot,
+    "(" => Token::LParen,
+    ")" => Token::RParen,
+    "=" => Token::Assign,
+    ";" => Token::Semicolon,
+  }
 }
 
 pub Program: Vec<Statement<Spanned>> = (<Statement> ";")*;
@@ -23,7 +34,7 @@ pub Expression: Expression<Spanned> = {
     #[precedence(level="1")] #[assoc(side="left")]
     <start: @L> <expr1:Expression> <expr2:Expression> <end: @R> => Expression::Application(start..end, Box::new(expr1), Box::new(expr2)),
     #[precedence(level="2")]
-    <start: @L> r"\\|λ" <var:Variable> "." <expr:Expression> <end: @R> => Expression::Abstraction(start..end, var, Box::new(expr)),
+    <start: @L> "\\" <var:Variable> "." <expr:Expression> <end: @R> => Expression::Abstraction(start..end, var, Box::new(expr)),
 };
 
 Term: Expression<Spanned> = {
@@ -31,4 +42,4 @@ Term: Expression<Spanned> = {
     "(" <Expression> ")",
 }
 
-Variable: Variable = <name:r"[_a-zA-Z0-9]+"> => Variable(name.to_string());
+Variable: Variable = <"identifier"> => Variable(<>);

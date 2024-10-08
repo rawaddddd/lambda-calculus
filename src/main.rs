@@ -4,6 +4,7 @@ use ast::DeBruijnIndexed;
 use clap::Parser;
 use interpreter::normalize_statement;
 use lalrpop_util::lalrpop_mod;
+use lexer::Lexer;
 use miette::GraphicalReportHandler;
 use resolver::resolve_statement;
 use rustyline::{error::ReadlineError, DefaultEditor};
@@ -13,7 +14,9 @@ lalrpop_mod!(grammar);
 mod ast;
 mod error;
 mod interpreter;
+mod lexer;
 mod resolver;
+mod tokens;
 
 /// Lambda Calculus Interpreter
 #[derive(Parser, Debug)]
@@ -41,11 +44,12 @@ fn interpret_file(
     environment: &mut HashMap<String, ast::Expression<DeBruijnIndexed>>,
 ) -> Result<(), miette::Error> {
     let source_code = std::fs::read_to_string(path).expect("Error occurred while reading file.");
+    let lexer = Lexer::new(&source_code);
     let parser = grammar::ProgramParser::new();
-    let ast = match parser.parse(&source_code) {
+    let ast = match parser.parse(lexer) {
         Ok(ast) => ast,
         Err(err) => {
-            let error: error::ParseError = err.into();
+            let error: error::ParsingError = err.into();
             return Err(miette::Report::new(error).with_source_code(source_code));
         }
     };
@@ -97,10 +101,11 @@ fn interpret_line(
     line: &String,
     environment: &mut HashMap<String, ast::Expression<DeBruijnIndexed>>,
 ) -> miette::Result<()> {
+    let lexer = Lexer::new(&line);
     let parser = grammar::StatementParser::new();
     let statement = parser
-        .parse(&line)
-        .map_err(|err| miette::Report::new(error::ParseError::from(err)))?;
+        .parse(lexer)
+        .map_err(|err| miette::Report::new(error::ParsingError::from(err)))?;
 
     let resolved_statement = resolve_statement(statement, environment)?;
 
