@@ -108,7 +108,7 @@ fn main() -> miette::Result<()> {
                         let normalized_statement =
                             normalize_statement(resolved_statement, true, true);
 
-                        if matches!(normalized_statement, ast::Statement::Expression(_)) {
+                        if matches!(normalized_statement, ast::Statement::Expression(_, _)) {
                             println!("{}", normalized_statement)
                         };
                     }

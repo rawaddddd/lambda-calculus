@@ -12,13 +12,13 @@ pub fn resolve_statement(
     environment: &mut Environment<DeBruijnIndexed>,
 ) -> miette::Result<Statement<DeBruijnIndexed>> {
     Ok(match statement {
-        Statement::Assignment(variable, expression) => {
+        Statement::Assignment(_, variable, expression) => {
             let expression = resolve_expression(expression, environment)?;
             environment.insert(variable.0.clone(), expression.clone());
-            Statement::Assignment(variable, expression)
+            Statement::Assignment((), variable, expression)
         }
-        Statement::Expression(expression) => {
-            Statement::Expression(resolve_expression(expression, environment)?)
+        Statement::Expression(_, expression) => {
+            Statement::Expression((), resolve_expression(expression, environment)?)
         }
     })
 }

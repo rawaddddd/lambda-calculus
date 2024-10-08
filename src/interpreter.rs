@@ -6,11 +6,11 @@ pub fn normalize_statement(
     deep: bool,
 ) -> Statement<DeBruijnIndexed> {
     match statement {
-        Statement::Assignment(variable, expression) => {
-            Statement::Assignment(variable, normalize_expression(expression, eager, deep))
+        Statement::Assignment(_, variable, expression) => {
+            Statement::Assignment((), variable, normalize_expression(expression, eager, deep))
         }
-        Statement::Expression(expression) => {
-            Statement::Expression(normalize_expression(expression, eager, deep))
+        Statement::Expression(_, expression) => {
+            Statement::Expression((), normalize_expression(expression, eager, deep))
         }
     }
 }

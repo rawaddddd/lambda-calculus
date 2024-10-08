@@ -1,19 +1,47 @@
-use std::ops::Range;
-
-pub enum Statement<S>
-where
-    VariableS: Family<S>,
-    AbstractionS: Family<S>,
-    ApplicationS: Family<S>,
-{
-    Assignment(Variable, Expression<S>),
-    Expression(Expression<S>),
-}
+use std::{fmt::Debug, ops::Range};
 
 pub trait Family<S> {
     type R;
 }
+
 type Run<T, S> = <T as Family<S>>::R;
+
+#[derive(Debug)]
+pub struct Spanned;
+
+#[derive(Debug, Clone)]
+pub struct DeBruijnIndexed;
+
+pub enum Statement<S>
+where
+    AssignmentS: Family<S>,
+    ExpressionS: Family<S>,
+    VariableS: Family<S>,
+    AbstractionS: Family<S>,
+    ApplicationS: Family<S>,
+{
+    Assignment(Run<AssignmentS, S>, Variable, Expression<S>),
+    Expression(Run<ExpressionS, S>, Expression<S>),
+}
+
+pub struct AssignmentS;
+pub struct ExpressionS;
+
+impl Family<Spanned> for AssignmentS {
+    type R = Range<usize>;
+}
+
+impl Family<Spanned> for ExpressionS {
+    type R = Range<usize>;
+}
+
+impl Family<DeBruijnIndexed> for AssignmentS {
+    type R = ();
+}
+
+impl Family<DeBruijnIndexed> for ExpressionS {
+    type R = ();
+}
 
 pub enum Expression<S>
 where
@@ -30,9 +58,6 @@ pub struct VariableS;
 pub struct AbstractionS;
 pub struct ApplicationS;
 
-#[derive(Debug)]
-pub struct Spanned;
-
 impl Family<Spanned> for VariableS {
     type R = Range<usize>;
 }
@@ -44,9 +69,6 @@ impl Family<Spanned> for AbstractionS {
 impl Family<Spanned> for ApplicationS {
     type R = Range<usize>;
 }
-
-#[derive(Debug, Clone)]
-pub struct DeBruijnIndexed;
 
 impl Family<DeBruijnIndexed> for VariableS {
     type R = usize;
@@ -65,25 +87,36 @@ pub struct Variable(pub String);
 
 impl<S: std::fmt::Debug> std::fmt::Debug for Statement<S>
 where
+    AssignmentS: Family<S>,
+    ExpressionS: Family<S>,
     VariableS: Family<S>,
     AbstractionS: Family<S>,
     ApplicationS: Family<S>,
+    Run<AssignmentS, S>: std::fmt::Debug,
+    Run<ExpressionS, S>: std::fmt::Debug,
     Run<VariableS, S>: std::fmt::Debug,
     Run<AbstractionS, S>: std::fmt::Debug,
     Run<ApplicationS, S>: std::fmt::Debug,
 {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Assignment(arg0, arg1) => {
-                f.debug_tuple("Assignment").field(arg0).field(arg1).finish()
+            Self::Assignment(arg0, arg1, arg2) => f
+                .debug_tuple("Assignment")
+                .field(arg0)
+                .field(arg1)
+                .field(arg2)
+                .finish(),
+            Self::Expression(arg0, arg1) => {
+                f.debug_tuple("Expression").field(arg0).field(arg1).finish()
             }
-            Self::Expression(arg0) => f.debug_tuple("Expression").field(arg0).finish(),
         }
     }
 }
 
 impl<S> std::fmt::Display for Statement<S>
 where
+    AssignmentS: Family<S>,
+    ExpressionS: Family<S>,
     VariableS: Family<S>,
     AbstractionS: Family<S>,
     ApplicationS: Family<S>,
@@ -91,10 +124,10 @@ where
 {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Statement::Assignment(Variable(variable), expression) => {
+            Statement::Assignment(_, Variable(variable), expression) => {
                 write!(f, "{} = {};", variable, expression)
             }
-            Statement::Expression(expression) => write!(f, "{};", expression),
+            Statement::Expression(_, expression) => write!(f, "{};", expression),
         }
     }
 }
