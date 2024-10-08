@@ -37,13 +37,13 @@ fn main() -> miette::Result<()> {
                 }
             };
             // dbg!(&ast);
-            println!(
-                "{}",
-                ast.iter()
-                    .map(|statement| statement.to_string())
-                    .collect::<Vec<_>>()
-                    .join("\n")
-            );
+            // println!(
+            //     "{}",
+            //     ast.iter()
+            //         .map(|statement| statement.to_string())
+            //         .collect::<Vec<_>>()
+            //         .join("\n")
+            // );
 
             let mut environment = HashMap::new();
 
@@ -53,28 +53,28 @@ fn main() -> miette::Result<()> {
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(|err| err.with_source_code(source_code))?;
             // dbg!(&resolved_ast);
-            println!(
-                "{}",
-                resolved_ast
-                    .iter()
-                    .map(|statement| statement.to_string())
-                    .collect::<Vec<_>>()
-                    .join("\n")
-            );
+            // println!(
+            //     "{}",
+            //     resolved_ast
+            //         .iter()
+            //         .map(|statement| statement.to_string())
+            //         .collect::<Vec<_>>()
+            //         .join("\n")
+            // );
 
             let normalized_ast = resolved_ast
                 .into_iter()
-                .map(|statement| normalize_statement(statement, true, true))
+                .map(|statement| normalize_statement(statement, true, true, &mut environment))
                 .collect::<Vec<_>>();
             // dbg!(&normalized_ast);
-            println!(
-                "{}",
-                normalized_ast
-                    .iter()
-                    .map(|statement| statement.to_string())
-                    .collect::<Vec<_>>()
-                    .join("\n")
-            );
+            // println!(
+            //     "{}",
+            //     normalized_ast
+            //         .iter()
+            //         .map(|statement| statement.to_string())
+            //         .collect::<Vec<_>>()
+            //         .join("\n")
+            // );
         }
         None => {
             let mut rl = DefaultEditor::new().unwrap();
@@ -106,7 +106,7 @@ fn main() -> miette::Result<()> {
                         };
 
                         let normalized_statement =
-                            normalize_statement(resolved_statement, true, true);
+                            normalize_statement(resolved_statement, true, true, &mut environment);
 
                         if matches!(normalized_statement, ast::Statement::Expression(_, _)) {
                             println!("{}", normalized_statement)

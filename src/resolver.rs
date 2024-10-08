@@ -12,6 +12,20 @@ pub fn resolve_statement(
     environment: &mut Environment<DeBruijnIndexed>,
 ) -> miette::Result<Statement<DeBruijnIndexed>> {
     Ok(match statement {
+        Statement::Print(location, variable) => Statement::Print(
+            environment
+                .get(&variable.0)
+                .ok_or(ResolveError {
+                    reason: format!("Undefined variable {}", variable.0),
+                    location: location.into(),
+                    suggestion: Some(format!(
+                        "Define the variable {} as an environment variable",
+                        variable.0
+                    )),
+                })?
+                .clone(),
+            variable,
+        ),
         Statement::Assignment(_, variable, expression) => {
             let expression = resolve_expression(expression, environment)?;
             environment.insert(variable.0.clone(), expression.clone());

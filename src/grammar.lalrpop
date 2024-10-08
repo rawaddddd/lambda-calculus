@@ -12,6 +12,7 @@ match {
 pub Program: Vec<Statement<Spanned>> = (<Statement> ";")*;
 
 pub Statement: Statement<Spanned> = {
+    <start: @L> "print" <variable: Variable> <end: @R> => Statement::Print(start..end, variable),
     <start: @L> <variable: Variable> "=" <expression: Expression> <end: @R> => Statement::Assignment(start..end, variable, expression),
     <start: @L> <expression: Expression> <end: @R> => Statement::Expression(start..end, expression),
 };
