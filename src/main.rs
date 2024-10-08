@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use ast::DeBruijnIndexed;
 use clap::Parser;
 use interpreter::normalize_statement;
 use lalrpop_util::lalrpop_mod;
@@ -23,110 +24,89 @@ struct Args {
 
 fn main() -> miette::Result<()> {
     let args = Args::parse();
+    let mut environment = HashMap::new();
     match args.path {
         Some(path) => {
-            let source_code =
-                std::fs::read_to_string(path).expect("Error occurred while reading file.");
-
-            let parser = grammar::ProgramParser::new();
-            let ast = match parser.parse(&source_code) {
-                Ok(ast) => ast,
-                Err(err) => {
-                    let error: error::ParseError = err.into();
-                    return Err(miette::Report::new(error).with_source_code(source_code));
-                }
-            };
-            // dbg!(&ast);
-            // println!(
-            //     "{}",
-            //     ast.iter()
-            //         .map(|statement| statement.to_string())
-            //         .collect::<Vec<_>>()
-            //         .join("\n")
-            // );
-
-            let mut environment = HashMap::new();
-
-            let resolved_ast = ast
-                .into_iter()
-                .map(|statement| resolve_statement(statement, &mut environment))
-                .collect::<Result<Vec<_>, _>>()
-                .map_err(|err| err.with_source_code(source_code))?;
-            // dbg!(&resolved_ast);
-            // println!(
-            //     "{}",
-            //     resolved_ast
-            //         .iter()
-            //         .map(|statement| statement.to_string())
-            //         .collect::<Vec<_>>()
-            //         .join("\n")
-            // );
-
-            let normalized_ast = resolved_ast
-                .into_iter()
-                .map(|statement| normalize_statement(statement, true, true, &mut environment))
-                .collect::<Vec<_>>();
-            // dbg!(&normalized_ast);
-            // println!(
-            //     "{}",
-            //     normalized_ast
-            //         .iter()
-            //         .map(|statement| statement.to_string())
-            //         .collect::<Vec<_>>()
-            //         .join("\n")
-            // );
+            interpret_file(path, &mut environment)?;
         }
         None => {
-            let mut rl = DefaultEditor::new().unwrap();
-            let parser = grammar::StatementParser::new();
-            let mut environment = HashMap::new();
-            loop {
-                let readline = rl.readline(">> ");
-                match readline {
-                    Ok(line) => {
-                        let statement = parser
-                            .parse(&line)
-                            .map_err(|err| miette::Report::new(error::ParseError::from(err)));
+            repl(&mut environment);
+        }
+    };
+    Ok(())
+}
 
-                        let resolved_statement = statement
-                            .and_then(|statement| resolve_statement(statement, &mut environment));
-                        let resolved_statement = match resolved_statement {
-                            Ok(resolved_statement) => resolved_statement,
-                            Err(error) => {
-                                let mut string = String::new();
-                                GraphicalReportHandler::new()
-                                    .render_report(
-                                        &mut string,
-                                        &*error.with_source_code(line + " "),
-                                    )
-                                    .expect("Error occurred while printing error report.");
-                                println!("{}", string);
-                                continue;
-                            }
-                        };
+fn interpret_file(
+    path: String,
+    environment: &mut HashMap<String, ast::Expression<DeBruijnIndexed>>,
+) -> Result<(), miette::Error> {
+    let source_code = std::fs::read_to_string(path).expect("Error occurred while reading file.");
+    let parser = grammar::ProgramParser::new();
+    let ast = match parser.parse(&source_code) {
+        Ok(ast) => ast,
+        Err(err) => {
+            let error: error::ParseError = err.into();
+            return Err(miette::Report::new(error).with_source_code(source_code));
+        }
+    };
 
-                        let normalized_statement =
-                            normalize_statement(resolved_statement, true, true, &mut environment);
+    let resolved_ast = ast
+        .into_iter()
+        .map(|statement| resolve_statement(statement, environment))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|err| err.with_source_code(source_code))?;
 
-                        if matches!(normalized_statement, ast::Statement::Expression(_, _)) {
-                            println!("{}", normalized_statement)
-                        };
-                    }
-                    Err(ReadlineError::Interrupted) => {
-                        println!("Exited with CTRL-C");
-                        break;
-                    }
-                    Err(ReadlineError::Eof) => {
-                        println!("Exited with CTRL-D");
-                        break;
-                    }
-                    Err(err) => {
-                        println!("Error: {:?}", err);
-                        break;
-                    }
+    let normalized_ast = resolved_ast
+        .into_iter()
+        .map(|statement| normalize_statement(statement, true, true, environment))
+        .collect::<Vec<_>>();
+    Ok(())
+}
+
+fn repl(environment: &mut HashMap<String, ast::Expression<DeBruijnIndexed>>) {
+    let mut rl = DefaultEditor::new().unwrap();
+    loop {
+        let readline = rl.readline(">> ");
+        match readline {
+            Ok(line) => {
+                if let Err(report) = interpret_line(&line, environment) {
+                    let mut string = String::new();
+                    GraphicalReportHandler::new()
+                        .render_report(&mut string, &*report.with_source_code(line + " "))
+                        .expect("Error occurred while printing error report.");
+                    println!("{}", string);
                 }
             }
+            Err(ReadlineError::Interrupted) => {
+                println!("Exited with CTRL-C");
+                break;
+            }
+            Err(ReadlineError::Eof) => {
+                println!("Exited with CTRL-D");
+                break;
+            }
+            Err(err) => {
+                println!("Error: {:?}", err);
+                break;
+            }
         }
+    }
+}
+
+fn interpret_line(
+    line: &String,
+    environment: &mut HashMap<String, ast::Expression<DeBruijnIndexed>>,
+) -> miette::Result<()> {
+    let parser = grammar::StatementParser::new();
+    let statement = parser
+        .parse(&line)
+        .map_err(|err| miette::Report::new(error::ParseError::from(err)))?;
+
+    let resolved_statement = resolve_statement(statement, environment)?;
+
+    let normalized_statement = normalize_statement(resolved_statement, true, true, environment);
+    if matches!(normalized_statement, ast::Statement::Expression(_, _)) {
+        println!("{}", normalized_statement)
     };
     Ok(())
 }
