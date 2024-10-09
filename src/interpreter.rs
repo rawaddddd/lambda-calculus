@@ -1,22 +1,34 @@
-use std::collections::HashMap;
-
-use crate::ast::{DeBruijnIndexed, Expression, Statement, Variable};
+use crate::{
+    ast::{DeBruijnIndexed, Expression, Statement, Variable},
+    resolver::Environment,
+};
 
 pub fn normalize_statement(
     statement: Statement<DeBruijnIndexed>,
     eager: bool,
     deep: bool,
-    environment: &mut HashMap<String, Expression<DeBruijnIndexed>>,
+    environment: &mut Environment<DeBruijnIndexed>,
 ) -> Statement<DeBruijnIndexed> {
     match statement {
         Statement::Import(_, _) => statement,
         Statement::Print(_, Variable(ref name)) => {
-            println!("{} = {}", name, environment.get(name).unwrap()); // can safely unwrap since the variable is checked during resolution
+            println!(
+                "{} = {}",
+                name,
+                environment
+                    .get(name)
+                    .map(|(expression, _)| expression)
+                    .unwrap()
+            ); // can safely unwrap since the variable is checked during resolution
             statement
         }
         Statement::Assignment(_, variable, expression) => {
             let normalized_expression = normalize_expression(expression, eager, deep);
-            environment.insert(variable.0.clone(), normalized_expression.clone());
+            let (_, is_local) = environment.get(&variable.0).unwrap();
+            environment.insert(
+                variable.0.clone(),
+                (normalized_expression.clone(), *is_local),
+            );
             Statement::Assignment((), variable, normalized_expression)
         }
         Statement::Expression(_, expression) => {

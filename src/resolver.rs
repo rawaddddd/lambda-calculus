@@ -6,7 +6,8 @@ use crate::{
     interpret_file,
 };
 
-type Environment<T> = HashMap<String, Expression<T>>;
+// variable name -> (expression, is local)
+pub type Environment<T> = HashMap<String, (Expression<T>, bool)>;
 
 pub fn resolve_statement(
     statement: Statement<Spanned>,
@@ -17,12 +18,19 @@ pub fn resolve_statement(
         Statement::Import(_, name) => {
             current_path.push(name.clone());
             current_path.set_extension("txt");
-            interpret_file(current_path, environment)?;
+            let mut temp_environment: Environment<DeBruijnIndexed> = HashMap::new();
+            interpret_file(current_path, &mut temp_environment)?;
+            for (key, (expression, is_local)) in temp_environment.into_iter() {
+                if is_local {
+                    environment.insert(key, (expression, false));
+                }
+            }
             Statement::Import((), name)
         }
         Statement::Print(location, variable) => Statement::Print(
             environment
                 .get(&variable.0)
+                .map(|(expression, _)| expression)
                 .ok_or(ResolveError {
                     reason: format!("Undefined variable {}", variable.0),
                     location: location.into(),
@@ -36,7 +44,7 @@ pub fn resolve_statement(
         ),
         Statement::Assignment(_, variable, expression) => {
             let expression = resolve_expression(expression, environment)?;
-            environment.insert(variable.0.clone(), expression.clone());
+            environment.insert(variable.0.clone(), (expression.clone(), true));
             Statement::Assignment((), variable, expression)
         }
         Statement::Expression(_, expression) => {
@@ -61,6 +69,7 @@ pub fn resolve_expression(
                     Some(index) => Expression::Variable(depth - index.clone(), variable.clone()),
                     None => environment
                         .get(name)
+                        .map(|(expression, _)| expression)
                         .ok_or(ResolveError{reason: format!("Undefined variable {}", name), location: location.into(), suggestion: Some(format!("Define the variable {} in a surrounding function or as an environment variable", name))})?
                         .clone(),
                 }

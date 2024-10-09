@@ -41,7 +41,7 @@ fn main() -> miette::Result<()> {
 
 fn interpret_file(
     path: PathBuf,
-    environment: &mut HashMap<String, ast::Expression<DeBruijnIndexed>>,
+    environment: &mut resolver::Environment<DeBruijnIndexed>,
 ) -> Result<(), miette::Error> {
     let source_code =
         std::fs::read_to_string(path.clone()).expect("Error occurred while reading file.");
@@ -77,7 +77,7 @@ fn interpret_file(
     Ok(())
 }
 
-fn repl(environment: &mut HashMap<String, ast::Expression<DeBruijnIndexed>>) {
+fn repl(environment: &mut resolver::Environment<DeBruijnIndexed>) {
     let mut rl = DefaultEditor::new().unwrap();
     loop {
         let readline = rl.readline(">> ");
@@ -109,7 +109,7 @@ fn repl(environment: &mut HashMap<String, ast::Expression<DeBruijnIndexed>>) {
 
 fn interpret_line(
     line: &String,
-    environment: &mut HashMap<String, ast::Expression<DeBruijnIndexed>>,
+    environment: &mut resolver::Environment<DeBruijnIndexed>,
 ) -> miette::Result<()> {
     let current_path =
         std::env::current_dir().expect("Error occurred while getting working directory.");
