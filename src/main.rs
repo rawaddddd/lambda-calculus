@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, path::PathBuf};
 
 use ast::DeBruijnIndexed;
 use clap::Parser;
@@ -22,7 +22,7 @@ mod tokens;
 #[derive(Parser, Debug)]
 struct Args {
     /// Lambda calculus source file path
-    path: Option<String>,
+    path: Option<PathBuf>,
 }
 
 fn main() -> miette::Result<()> {
@@ -40,10 +40,11 @@ fn main() -> miette::Result<()> {
 }
 
 fn interpret_file(
-    path: String,
+    path: PathBuf,
     environment: &mut HashMap<String, ast::Expression<DeBruijnIndexed>>,
 ) -> Result<(), miette::Error> {
-    let source_code = std::fs::read_to_string(path).expect("Error occurred while reading file.");
+    let source_code =
+        std::fs::read_to_string(path.clone()).expect("Error occurred while reading file.");
     let lexer = Lexer::new(&source_code);
     let parser = grammar::ProgramParser::new();
     let ast = match parser.parse(lexer) {
@@ -56,7 +57,16 @@ fn interpret_file(
 
     let resolved_ast = ast
         .into_iter()
-        .map(|statement| resolve_statement(statement, environment))
+        .map(|statement| {
+            resolve_statement(
+                statement,
+                environment,
+                path.parent()
+                    .expect("Error occurred while getting working directory.")
+                    .to_path_buf()
+                    .clone(),
+            )
+        })
         .collect::<Result<Vec<_>, _>>()
         .map_err(|err| err.with_source_code(source_code))?;
 
@@ -101,13 +111,15 @@ fn interpret_line(
     line: &String,
     environment: &mut HashMap<String, ast::Expression<DeBruijnIndexed>>,
 ) -> miette::Result<()> {
+    let current_path =
+        std::env::current_dir().expect("Error occurred while getting working directory.");
     let lexer = Lexer::new(&line);
     let parser = grammar::StatementParser::new();
     let statement = parser
         .parse(lexer)
         .map_err(|err| miette::Report::new(error::ParsingError::from(err)))?;
 
-    let resolved_statement = resolve_statement(statement, environment)?;
+    let resolved_statement = resolve_statement(statement, environment, current_path)?;
 
     let normalized_statement = normalize_statement(resolved_statement, true, true, environment);
     if matches!(normalized_statement, ast::Statement::Expression(_, _)) {

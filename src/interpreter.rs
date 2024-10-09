@@ -9,6 +9,7 @@ pub fn normalize_statement(
     environment: &mut HashMap<String, Expression<DeBruijnIndexed>>,
 ) -> Statement<DeBruijnIndexed> {
     match statement {
+        Statement::Import(_, _) => statement,
         Statement::Print(_, Variable(ref name)) => {
             println!("{} = {}", name, environment.get(name).unwrap()); // can safely unwrap since the variable is checked during resolution
             statement

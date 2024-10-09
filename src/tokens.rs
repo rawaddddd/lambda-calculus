@@ -12,12 +12,16 @@ skip r"//[^\n\r]*[\n\r]*",
 skip r"/\*[^*]*\*+(?:[^/*][^*]*\*+)*/",
 error = LexicalError)]
 pub enum Token {
+    #[token("import")]
+    KeywordImport,
     #[token("print")]
     KeywordPrint,
 
     #[regex("[_0-9a-zA-Z]+", |lex| lex.slice().to_string())]
     Identifier(String),
 
+    #[token("/")]
+    Slash,
     #[token("λ")]
     #[token("\\")]
     Lambda,

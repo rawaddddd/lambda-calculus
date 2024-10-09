@@ -1,6 +1,7 @@
 use crate::tokens::Token;
 use crate::ast::*;
 use crate::error::LexError;
+use std::path::PathBuf;
 
 grammar;
 
@@ -9,8 +10,10 @@ extern {
   type Error = LexError;
 
   enum Token {
+    "import" => Token::KeywordImport,
     "print" => Token::KeywordPrint,
     "identifier" => Token::Identifier(<String>),
+    "/" => Token::Slash,
     "\\" => Token::Lambda,
     "." => Token::Dot,
     "(" => Token::LParen,
@@ -23,10 +26,22 @@ extern {
 pub Program: Vec<Statement<Spanned>> = (<Statement> ";")*;
 
 pub Statement: Statement<Spanned> = {
+    <start: @L> "import" <path: Path> <end: @R> => Statement::Import(start..end, path),
     <start: @L> "print" <variable: Variable> <end: @R> => Statement::Print(start..end, variable),
     <start: @L> <variable: Variable> "=" <expression: Expression> <end: @R> => Statement::Assignment(start..end, variable, expression),
     <start: @L> <expression: Expression> <end: @R> => Statement::Expression(start..end, expression),
 };
+
+Path: PathBuf = {
+  <path: (<"identifier"> "/")*> <last_path: "identifier"> => {
+    let mut path_buffer = PathBuf::new();
+    for folder in path {
+      path_buffer.push(folder);
+    }
+    path_buffer.push(last_path);
+    path_buffer
+  },
+}
 
 pub Expression: Expression<Spanned> = {
     #[precedence(level="0")]

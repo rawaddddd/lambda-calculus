@@ -1,8 +1,9 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, path::PathBuf};
 
 use crate::{
     ast::{DeBruijnIndexed, Expression, Spanned, Statement, Variable},
     error::ResolveError,
+    interpret_file,
 };
 
 type Environment<T> = HashMap<String, Expression<T>>;
@@ -10,8 +11,15 @@ type Environment<T> = HashMap<String, Expression<T>>;
 pub fn resolve_statement(
     statement: Statement<Spanned>,
     environment: &mut Environment<DeBruijnIndexed>,
+    mut current_path: PathBuf,
 ) -> miette::Result<Statement<DeBruijnIndexed>> {
     Ok(match statement {
+        Statement::Import(_, name) => {
+            current_path.push(name.clone());
+            current_path.set_extension("txt");
+            interpret_file(current_path, environment)?;
+            Statement::Import((), name)
+        }
         Statement::Print(location, variable) => Statement::Print(
             environment
                 .get(&variable.0)

@@ -1,4 +1,4 @@
-use std::{fmt::Debug, ops::Range};
+use std::{fmt::Debug, ops::Range, path::PathBuf};
 
 pub trait Family<S> {
     type R;
@@ -14,6 +14,7 @@ pub struct DeBruijnIndexed;
 
 pub enum Statement<S>
 where
+    ImportS: Family<S>,
     PrintS: Family<S>,
     AssignmentS: Family<S>,
     ExpressionS: Family<S>,
@@ -21,14 +22,20 @@ where
     AbstractionS: Family<S>,
     ApplicationS: Family<S>,
 {
+    Import(Run<ImportS, S>, PathBuf),
     Print(Run<PrintS, S>, Variable),
     Assignment(Run<AssignmentS, S>, Variable, Expression<S>),
     Expression(Run<ExpressionS, S>, Expression<S>),
 }
 
+pub struct ImportS;
 pub struct PrintS;
 pub struct AssignmentS;
 pub struct ExpressionS;
+
+impl Family<Spanned> for ImportS {
+    type R = Range<usize>;
+}
 
 impl Family<Spanned> for PrintS {
     type R = Range<usize>;
@@ -40,6 +47,10 @@ impl Family<Spanned> for AssignmentS {
 
 impl Family<Spanned> for ExpressionS {
     type R = Range<usize>;
+}
+
+impl Family<DeBruijnIndexed> for ImportS {
+    type R = ();
 }
 
 impl Family<DeBruijnIndexed> for PrintS {
@@ -98,12 +109,14 @@ pub struct Variable(pub String);
 
 impl<S: std::fmt::Debug> std::fmt::Debug for Statement<S>
 where
+    ImportS: Family<S>,
     PrintS: Family<S>,
     AssignmentS: Family<S>,
     ExpressionS: Family<S>,
     VariableS: Family<S>,
     AbstractionS: Family<S>,
     ApplicationS: Family<S>,
+    Run<ImportS, S>: std::fmt::Debug,
     Run<PrintS, S>: std::fmt::Debug,
     Run<AssignmentS, S>: std::fmt::Debug,
     Run<ExpressionS, S>: std::fmt::Debug,
@@ -113,6 +126,7 @@ where
 {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::Import(arg0, arg1) => f.debug_tuple("Import").field(arg0).field(arg1).finish(),
             Self::Print(arg0, arg1) => f.debug_tuple("Print").field(arg0).field(arg1).finish(),
             Self::Assignment(arg0, arg1, arg2) => f
                 .debug_tuple("Assignment")
@@ -129,6 +143,7 @@ where
 
 impl<S> std::fmt::Display for Statement<S>
 where
+    ImportS: Family<S>,
     PrintS: Family<S>,
     AssignmentS: Family<S>,
     ExpressionS: Family<S>,
@@ -139,6 +154,7 @@ where
 {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Statement::Import(_, name) => write!(f, "import {:?}", name),
             Statement::Print(_, Variable(variable)) => write!(f, "print {}", variable),
             Statement::Assignment(_, Variable(variable), expression) => {
                 write!(f, "{} = {};", variable, expression)
