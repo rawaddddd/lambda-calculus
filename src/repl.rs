@@ -1,5 +1,10 @@
 use miette::GraphicalReportHandler;
-use rustyline::{error::ReadlineError, DefaultEditor};
+use rustyline::{
+    completion::{Completer, FilenameCompleter, Pair},
+    error::ReadlineError,
+    CompletionType, Config, Editor,
+};
+use rustyline_derive::{Completer, Helper, Highlighter, Hinter, Validator};
 
 use crate::{
     ast::{self, DeBruijnIndexed},
@@ -7,11 +12,67 @@ use crate::{
     interpreter::normalize_statement,
     lexer::Lexer,
     resolver::{self, resolve_statement},
+    tokens::Token,
 };
 
+struct MyCompleter {
+    file_completer: FilenameCompleter,
+    identifiers: Vec<String>,
+}
+
+impl Completer for MyCompleter {
+    type Candidate = Pair;
+
+    fn complete(
+        &self,
+        line: &str,
+        pos: usize,
+        _ctx: &rustyline::Context<'_>,
+    ) -> Result<(usize, Vec<Self::Candidate>), ReadlineError> {
+        if matches!(
+            Lexer::new(line).next(),
+            Some(Ok((_, Token::KeywordImport, _)))
+        ) {
+            self.file_completer.complete(line, pos, _ctx)
+        } else {
+            let mut matches = Vec::new();
+            let Some(Ok((start, Token::Identifier(name), _))) = Lexer::new(line).last() else {
+                return Ok((pos, matches));
+            };
+            for id in &self.identifiers {
+                if id.starts_with(&name) {
+                    matches.push(Pair {
+                        display: id.clone(),
+                        replacement: id.clone(),
+                    });
+                }
+            }
+            Ok((start, matches))
+        }
+    }
+}
+
+#[derive(Helper, Completer, Hinter, Validator, Highlighter)]
+struct MyHelper {
+    #[rustyline(Completer)]
+    completer: MyCompleter,
+}
+
 pub fn repl(environment: &mut resolver::Environment<DeBruijnIndexed>) {
-    let mut rl = DefaultEditor::new().unwrap();
+    let config = Config::builder()
+        .completion_type(CompletionType::List)
+        .build();
+    let helper = MyHelper {
+        completer: MyCompleter {
+            file_completer: FilenameCompleter::new(),
+            identifiers: vec![],
+        },
+    };
+    let mut rl = Editor::with_config(config).unwrap();
+    rl.set_helper(Some(helper));
+
     loop {
+        rl.helper_mut().unwrap().completer.identifiers = environment.keys().cloned().collect();
         let readline = rl.readline(">> ");
         match readline {
             Ok(line) => {
