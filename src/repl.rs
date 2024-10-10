@@ -1,10 +1,14 @@
+use std::borrow::Cow::{self, Owned};
+
 use miette::GraphicalReportHandler;
 use rustyline::{
     completion::{Completer, FilenameCompleter, Pair},
     error::ReadlineError,
+    highlight::Highlighter,
+    hint::HistoryHinter,
     CompletionType, Config, Editor,
 };
-use rustyline_derive::{Completer, Helper, Highlighter, Hinter, Validator};
+use rustyline_derive::{Completer, Helper, Hinter, Validator};
 
 use crate::{
     ast::{self, DeBruijnIndexed},
@@ -52,10 +56,18 @@ impl Completer for MyCompleter {
     }
 }
 
-#[derive(Helper, Completer, Hinter, Validator, Highlighter)]
+#[derive(Helper, Completer, Hinter, Validator)]
 struct MyHelper {
     #[rustyline(Completer)]
     completer: MyCompleter,
+    #[rustyline(Hinter)]
+    hinter: HistoryHinter,
+}
+
+impl Highlighter for MyHelper {
+    fn highlight_hint<'h>(&self, hint: &'h str) -> Cow<'h, str> {
+        Owned("\x1b[2m".to_owned() + hint + "\x1b[m")
+    }
 }
 
 pub fn repl(environment: &mut resolver::Environment<DeBruijnIndexed>) {
@@ -68,6 +80,7 @@ pub fn repl(environment: &mut resolver::Environment<DeBruijnIndexed>) {
             file_completer: FilenameCompleter::new(),
             identifiers: vec![],
         },
+        hinter: HistoryHinter::new(),
     };
     let mut rl = Editor::with_config(config).unwrap();
 
