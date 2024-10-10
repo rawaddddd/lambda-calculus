@@ -13,8 +13,8 @@ extern {
     "import" => Token::KeywordImport,
     "print" => Token::KeywordPrint,
     "identifier" => Token::Identifier(<String>),
-    "/" => Token::Slash,
-    "\\" => Token::Lambda,
+    "\\" => Token::Slash,
+    "λ" => Token::Lambda,
     "." => Token::Dot,
     "(" => Token::LParen,
     ")" => Token::RParen,
@@ -33,7 +33,7 @@ pub Statement: Statement<Spanned> = {
 };
 
 Path: PathBuf = {
-  <path: (<"identifier"> "/")*> <last_path: "identifier"> => {
+  <path: (<"identifier"> "\\")*> <last_path: "identifier"> => {
     let mut path_buffer = PathBuf::new();
     for folder in path {
       path_buffer.push(folder);
@@ -49,7 +49,7 @@ pub Expression: Expression<Spanned> = {
     #[precedence(level="1")] #[assoc(side="left")]
     <start: @L> <expr1:Expression> <expr2:Expression> <end: @R> => Expression::Application(start..end, Box::new(expr1), Box::new(expr2)),
     #[precedence(level="2")]
-    <start: @L> "\\" <var:Variable> "." <expr:Expression> <end: @R> => Expression::Abstraction(start..end, var, Box::new(expr)),
+    <start: @L> Lambda <var:Variable> "." <expr:Expression> <end: @R> => Expression::Abstraction(start..end, var, Box::new(expr)),
 };
 
 Term: Expression<Spanned> = {
@@ -58,3 +58,8 @@ Term: Expression<Spanned> = {
 }
 
 Variable: Variable = <"identifier"> => Variable(<>);
+
+Lambda = {
+  "\\",
+  "λ",
+}

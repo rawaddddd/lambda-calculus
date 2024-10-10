@@ -20,10 +20,9 @@ pub enum Token {
     #[regex("[_0-9a-zA-Z]+", |lex| lex.slice().to_string())]
     Identifier(String),
 
-    #[token("/")]
+    #[token("\\")]
     Slash,
     #[token("λ")]
-    #[token("\\")]
     Lambda,
     #[token(".")]
     Dot,
