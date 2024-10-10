@@ -60,6 +60,7 @@ struct MyHelper {
 
 pub fn repl(environment: &mut resolver::Environment<DeBruijnIndexed>) {
     let config = Config::builder()
+        .history_ignore_space(true)
         .completion_type(CompletionType::List)
         .build();
     let helper = MyHelper {
@@ -69,13 +70,19 @@ pub fn repl(environment: &mut resolver::Environment<DeBruijnIndexed>) {
         },
     };
     let mut rl = Editor::with_config(config).unwrap();
+
     rl.set_helper(Some(helper));
+
+    if rl.load_history("history.txt").is_ok() {
+        println!("Loaded previous history.");
+    }
 
     loop {
         rl.helper_mut().unwrap().completer.identifiers = environment.keys().cloned().collect();
         let readline = rl.readline(">> ");
         match readline {
             Ok(line) => {
+                rl.add_history_entry(line.as_str()).unwrap();
                 if let Err(report) = interpret_line(&line, environment) {
                     let mut string = String::new();
                     GraphicalReportHandler::new()
@@ -98,6 +105,7 @@ pub fn repl(environment: &mut resolver::Environment<DeBruijnIndexed>) {
             }
         }
     }
+    rl.save_history("history.txt").unwrap();
 }
 
 fn interpret_line(
