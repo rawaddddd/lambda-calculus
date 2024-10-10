@@ -5,9 +5,7 @@ use clap::Parser;
 use interpreter::normalize_statement;
 use lalrpop_util::lalrpop_mod;
 use lexer::Lexer;
-use miette::GraphicalReportHandler;
 use resolver::resolve_statement;
-use rustyline::{error::ReadlineError, DefaultEditor};
 
 lalrpop_mod!(grammar);
 
@@ -15,6 +13,7 @@ mod ast;
 mod error;
 mod interpreter;
 mod lexer;
+mod repl;
 mod resolver;
 mod tokens;
 
@@ -33,7 +32,7 @@ fn main() -> miette::Result<()> {
             interpret_file(path, &mut environment)?;
         }
         None => {
-            repl(&mut environment);
+            repl::repl(&mut environment);
         }
     };
     Ok(())
@@ -74,56 +73,5 @@ fn interpret_file(
         .into_iter()
         .map(|statement| normalize_statement(statement, true, true, environment))
         .collect::<Vec<_>>();
-    Ok(())
-}
-
-fn repl(environment: &mut resolver::Environment<DeBruijnIndexed>) {
-    let mut rl = DefaultEditor::new().unwrap();
-    loop {
-        let readline = rl.readline(">> ");
-        match readline {
-            Ok(line) => {
-                if let Err(report) = interpret_line(&line, environment) {
-                    let mut string = String::new();
-                    GraphicalReportHandler::new()
-                        .render_report(&mut string, &*report.with_source_code(line + " "))
-                        .expect("Error occurred while printing error report.");
-                    println!("{}", string);
-                }
-            }
-            Err(ReadlineError::Interrupted) => {
-                println!("Exited with CTRL-C");
-                break;
-            }
-            Err(ReadlineError::Eof) => {
-                println!("Exited with CTRL-D");
-                break;
-            }
-            Err(err) => {
-                println!("Error: {:?}", err);
-                break;
-            }
-        }
-    }
-}
-
-fn interpret_line(
-    line: &String,
-    environment: &mut resolver::Environment<DeBruijnIndexed>,
-) -> miette::Result<()> {
-    let current_path =
-        std::env::current_dir().expect("Error occurred while getting working directory.");
-    let lexer = Lexer::new(&line);
-    let parser = grammar::StatementParser::new();
-    let statement = parser
-        .parse(lexer)
-        .map_err(|err| miette::Report::new(error::ParsingError::from(err)))?;
-
-    let resolved_statement = resolve_statement(statement, environment, current_path)?;
-
-    let normalized_statement = normalize_statement(resolved_statement, true, true, environment);
-    if matches!(normalized_statement, ast::Statement::Expression(_, _)) {
-        println!("{}", normalized_statement)
-    };
     Ok(())
 }
